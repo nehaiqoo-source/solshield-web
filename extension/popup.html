@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SolShield Guard</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <div class="header">
+        <div class="radar">
+          <div class="radar-sweep"></div>
+          <div class="radar-core">🛡️</div>
+        </div>
+        <div>
+          <h1>SolShield</h1>
+          <p class="subtitle">Solana Anti-Phishing & CoinGecko Guard</p>
+        </div>
+      </div>
+
+      <div id="tab-card" class="card">
+        <div class="row">
+          <span class="label">Current Tab</span>
+          <span id="tab-badge" class="badge neutral">SCANNING</span>
+        </div>
+        <div id="tab-host" class="mono">Checking active tab...</div>
+        <p id="tab-msg" class="desc"></p>
+      </div>
+
+      <div class="card">
+        <span class="label">Quick Pre-Swap Token Audit</span>
+        <div class="input-row">
+          <input id="mint-input" type="text" placeholder="Paste Solana mint address..." />
+          <button id="scan-btn">Scan</button>
+        </div>
+        <div id="token-result" class="token-result hidden"></div>
+      </div>
+
+      <div class="footer">Data powered by CoinGecko API</div>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>
