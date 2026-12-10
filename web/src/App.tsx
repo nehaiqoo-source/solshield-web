@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { PriceSparkline, TradePressureBar, WhaleHoldersBar } from './components/CoinGeckoTelemetry'
+import { ExitTrapSimulator } from './components/ExitTrapSimulator'
 import { RiskDial } from './components/RiskDial'
 import { SolShieldEmblem } from './components/SolShieldEmblem'
 import { type DelegateApproval, revokeTokenDelegate } from './lib/revokeSolana'
@@ -47,6 +48,7 @@ interface TokenAuditResult {
     symbol: string
     imageUrl: string | null
     priceUsd: number | null
+    fdvUsd?: number | null
     totalReserveUsd: number | null
     volume24hUsd: number | null
     priceChange24h: number | null
@@ -549,6 +551,14 @@ export default function App() {
                   value={tokenResult.token.gtScore !== null ? `${Math.round(tokenResult.token.gtScore)}/100` : '—'}
                 />
               </div>
+
+              {/* Interactive "If I Ape $X" Exit-Trap & Whale-Dump Simulator */}
+              <ExitTrapSimulator
+                symbol={tokenResult.token.symbol}
+                liquidityUsd={tokenResult.token.totalReserveUsd}
+                fdvUsd={tokenResult.token.fdvUsd ?? null}
+                topWhalePct={tokenResult.holders?.topHoldersPreview?.[0]?.percentage ?? null}
+              />
 
               {/* CoinGecko Analyst+ Visual Telemetry (OHLCV Sparkline, Top 5 Whales, Buy/Sell Flow) */}
               {(tokenResult.sparkline?.length ||
