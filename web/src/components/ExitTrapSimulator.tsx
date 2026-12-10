@@ -251,12 +251,11 @@ export function ExitTrapSimulator({
               transition={{ duration: 0.25 }}
             />
             <motion.circle
-              cx={markerX}
-              cy={markerY}
               r={5}
               fill="#FFFFFF"
               stroke={accent}
               strokeWidth={2.5}
+              initial={{ cx: markerX, cy: markerY }}
               animate={{ cx: markerX, cy: markerY }}
               transition={{ type: 'spring', stiffness: 260, damping: 24 }}
             />
