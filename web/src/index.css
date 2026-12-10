@@ -27,12 +27,46 @@
   }
 }
 
+@keyframes ticker-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes grid-drift {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 36px 36px;
+  }
+}
+
 .animate-scan-progress {
-  animation: scan-progress 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: scan-progress 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-ticker-marquee {
+  animation: ticker-marquee 32s linear infinite;
+}
+
+.animate-ticker-marquee:hover {
+  animation-play-state: paused;
+}
+
+.bg-subtle-dots {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+  animation: grid-drift 18s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-scan-progress {
+  .animate-scan-progress,
+  .animate-ticker-marquee,
+  .bg-subtle-dots {
     animation: none;
   }
 }

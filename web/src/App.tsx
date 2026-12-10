@@ -252,35 +252,85 @@ export default function App() {
   ]
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F8FA] text-[#0F172A]">
+    <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#F7F8FA] text-[#0F172A]">
+      {/* Subtle drifting architectural dot grid */}
+      <div className="bg-subtle-dots pointer-events-none fixed inset-0 opacity-70" />
+
       {/* Minimal Header */}
-      <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-6 py-6">
+      <motion.header
+        initial={{ opacity: 0, y: -12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+        className="relative z-20 mx-auto flex w-full max-w-3xl items-center justify-between px-6 py-5"
+      >
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F172A] text-white">
+          <motion.div
+            whileHover={{ rotate: -8, scale: 1.06 }}
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F172A] text-white"
+          >
             <Shield className="h-4 w-4" />
-          </div>
+          </motion.div>
           <span className="font-display text-base font-bold tracking-tight text-[#0F172A]">
             SolShield
           </span>
-          <span className="hidden rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-semibold text-[#047857] sm:inline-block">
-            CoinGecko API
+          <span className="hidden items-center gap-1.5 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-semibold text-[#047857] sm:inline-flex">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#047857]" />
+            CoinGecko API live
           </span>
         </div>
 
-        <button
+        <motion.button
+          whileHover={{ y: -1 }}
+          whileTap={{ scale: 0.96 }}
           onClick={handleConnectWallet}
-          className="inline-flex items-center gap-2 rounded-full border border-[#DCE1EB] bg-white px-4 py-1.5 text-xs font-semibold text-[#0F172A] transition hover:border-[#0F172A]"
+          className="inline-flex items-center gap-2 rounded-full border border-[#DCE1EB] bg-white px-4 py-1.5 text-xs font-semibold text-[#0F172A] shadow-xs transition hover:border-[#0F172A]"
         >
           <Wallet className="h-3.5 w-3.5 text-[#1D4ED8]" />
           {connectedWallet
             ? `${connectedWallet.slice(0, 4)}...${connectedWallet.slice(-4)}`
             : 'Connect wallet'}
-        </button>
-      </header>
+        </motion.button>
+      </motion.header>
+
+      {/* Clean Single-Line Live CoinGecko Pool Ticker */}
+      {liveFeed.length > 0 ? (
+        <div className="relative z-10 overflow-hidden border-y border-[#E6EAF2] bg-white/75 py-2 backdrop-blur-sm">
+          <div className="animate-ticker-marquee flex w-max items-center gap-3 px-4">
+            {[...liveFeed.slice(0, 8), ...liveFeed.slice(0, 8)].map((item, idx) => (
+              <button
+                key={`ticker-${item.mint}-${idx}`}
+                onClick={() => {
+                  setTab('token')
+                  setInput(item.mint)
+                  void runScan(item.mint, 'token')
+                }}
+                className="inline-flex items-center gap-2 rounded-full border border-[#E2E6EE] bg-white px-3 py-1 text-xs transition hover:border-[#1D4ED8] hover:shadow-xs"
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    item.risk === 'HIGH'
+                      ? 'bg-[#BE123C]'
+                      : item.risk === 'MEDIUM'
+                        ? 'bg-[#B45309]'
+                        : 'bg-[#047857]'
+                  }`}
+                />
+                <span className="font-semibold text-[#0F172A]">{item.name}</span>
+                <span className="font-mono-num text-[#64748B]">{fmtUsd(item.reserveUsd)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {/* Focused Single-Column Stage */}
-      <main className="mx-auto w-full max-w-2xl flex-1 px-6 pb-20 pt-4">
-        <div className="text-center">
+      <main className="relative z-10 mx-auto w-full max-w-2xl flex-1 px-6 pb-20 pt-8">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="text-center"
+        >
           <SolShieldEmblem verdict={activeVerdict} scanning={loading} />
           <h1 className="font-display text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl">
             Check before you sign.
@@ -288,7 +338,7 @@ export default function App() {
           <p className="mt-2.5 text-sm text-[#526075] sm:text-base">
             Pre-swap long-tail token audits, whale concentration, SPL revoke, and live phishing code scans — powered by CoinGecko API.
           </p>
-        </div>
+        </motion.div>
 
         {/* Clean Segmented Control */}
         <div className="mx-auto mt-7 flex w-fit items-center gap-1 rounded-full border border-[#E2E6EE] bg-white p-1 shadow-xs">
@@ -798,7 +848,13 @@ function EvidenceList({ findings }: { findings: Finding[] }) {
   return (
     <div className="divide-y divide-[#F1F5F9]">
       {findings.map((f, idx) => (
-        <div key={`${f.title}-${idx}`} className="flex items-start gap-3 px-7 py-4">
+        <motion.div
+          key={`${f.title}-${idx}`}
+          initial={{ opacity: 0, x: -8 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.25, delay: idx * 0.055 }}
+          className="flex items-start gap-3 px-7 py-4 transition hover:bg-[#FAFBFD]"
+        >
           {f.type === 'red' ? (
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#BE123C]" />
           ) : f.type === 'amber' ? (
@@ -810,7 +866,7 @@ function EvidenceList({ findings }: { findings: Finding[] }) {
             <p className="text-sm font-semibold text-[#0F172A]">{f.title}</p>
             <p className="mt-0.5 text-xs leading-relaxed text-[#526075]">{f.detail}</p>
           </div>
-        </div>
+        </motion.div>
       ))}
     </div>
   )

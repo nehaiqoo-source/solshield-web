@@ -1,8 +1,9 @@
-import { motion } from 'framer-motion'
+import { animate, motion, useMotionValue, useTransform } from 'framer-motion'
+import { useEffect } from 'react'
 
 /**
  * Precision semicircular instrument dial (0-100 risk score)
- * Tactile Swiss security meter instead of generic neon rings.
+ * with spring-animated needle + smooth score count-up.
  */
 export function RiskDial({
   score,
@@ -36,11 +37,22 @@ export function RiskDial({
   const clamped = Math.max(0, Math.min(100, score))
   const angleDeg = -90 + (clamped / 100) * 180
 
+  const count = useMotionValue(0)
+  const rounded = useTransform(count, (v) => Math.round(v))
+
+  useEffect(() => {
+    count.set(0)
+    const controls = animate(count, clamped, {
+      duration: 0.85,
+      ease: [0.22, 1, 0.36, 1],
+    })
+    return () => controls.stop()
+  }, [clamped, count])
+
   return (
     <div className="flex flex-col items-center">
       <div className="relative" style={{ width, height }}>
         <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-          {/* Background semi-arc */}
           <path
             d={`M ${cx - radius} ${cy} A ${radius} ${radius} 0 0 1 ${cx + radius} ${cy}`}
             fill="none"
@@ -48,7 +60,6 @@ export function RiskDial({
             strokeWidth={stroke}
             strokeLinecap="round"
           />
-          {/* Active animated arc */}
           <motion.path
             d={`M ${cx - radius} ${cy} A ${radius} ${radius} 0 0 1 ${cx + radius} ${cy}`}
             fill="none"
@@ -60,14 +71,12 @@ export function RiskDial({
             animate={{ strokeDashoffset: arcLen * (1 - Math.max(3, clamped) / 100) }}
             transition={{ type: 'spring', stiffness: 75, damping: 16 }}
           />
-          {/* Precision needle translated to (cx, cy) so rotation pivot is always (0, 0) */}
           <g transform={`translate(${cx}, ${cy})`}>
             <motion.g
               initial={{ rotate: -90 }}
               animate={{ rotate: angleDeg }}
-              transition={{ type: 'spring', stiffness: 70, damping: 15 }}
+              transition={{ type: 'spring', stiffness: 68, damping: 14 }}
             >
-              {/* Invisible symmetric circle ensures 50% 50% fill-box center is exact (0, 0) */}
               <circle cx={0} cy={0} r={radius - 16} fill="transparent" />
               <line
                 x1={0}
@@ -85,17 +94,20 @@ export function RiskDial({
         </svg>
       </div>
       <div className="-mt-1 flex items-baseline gap-1.5">
-        <span className="font-mono-num text-3xl font-semibold tracking-tight text-[#0F172A]">
-          {score}
-        </span>
+        <motion.span className="font-mono-num text-3xl font-semibold tracking-tight text-[#0F172A]">
+          {rounded}
+        </motion.span>
         <span className="text-xs font-medium text-[#64748B]">/ 100 risk</span>
       </div>
-      <span
+      <motion.span
+        initial={{ opacity: 0, scale: 0.85 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ delay: 0.2, type: 'spring', stiffness: 320, damping: 22 }}
         className="mt-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
         style={{ backgroundColor: trackBg, color }}
       >
         {verdict === 'DANGER' ? 'High risk' : verdict === 'CAUTION' ? 'Use caution' : 'Looks safe'}
-      </span>
+      </motion.span>
     </div>
   )
 }
