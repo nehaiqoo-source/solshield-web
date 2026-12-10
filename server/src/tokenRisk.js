@@ -18,7 +18,16 @@ function num(v, fallback = null) {
   return Number.isFinite(n) ? n : fallback
 }
 
-export function scoreTokenRisk({ address, tokenData, tokenInfo, topHolders, liquidityEvents, trades }) {
+export function scoreTokenRisk({
+  address,
+  tokenData,
+  tokenInfo,
+  topHolders,
+  liquidityEvents,
+  trades,
+  ohlcv,
+  endpointsUsed = [],
+}) {
   const dataAttr = tokenData?.data?.attributes || {}
   const infoAttr = tokenInfo?.data?.attributes || {}
 
@@ -178,6 +187,22 @@ export function scoreTokenRisk({ address, tokenData, tokenInfo, topHolders, liqu
   riskScore = Math.max(0, Math.min(100, Math.round(riskScore)))
   const verdict = riskScore >= 60 ? 'DANGER' : riskScore >= 30 ? 'CAUTION' : 'SAFE'
 
+  // Parse 24h hourly close prices from CoinGecko OHLCV ([timestamp, open, high, low, close, volume])
+  const rawOhlcv = Array.isArray(ohlcv?.data?.attributes?.ohlcv_list)
+    ? ohlcv.data.attributes.ohlcv_list
+    : []
+  const sparkline = rawOhlcv
+    .slice()
+    .reverse()
+    .map((row) => ({ t: Number(row[0]), price: Number(row[4]) }))
+    .filter((p) => Number.isFinite(p.price) && p.price > 0)
+
+  const topHoldersPreview = holdersList.slice(0, 5).map((h) => ({
+    address: h.address || '',
+    label: h.label || null,
+    percentage: Number((num(h.percentage, 0) || 0).toFixed(2)),
+  }))
+
   return {
     address,
     verdict,
@@ -202,8 +227,13 @@ export function scoreTokenRisk({ address, tokenData, tokenInfo, topHolders, liqu
       gtScore,
       topPool,
     },
-    holders: { top10Pct: top10Pct !== null ? Number(top10Pct.toFixed(1)) : null },
+    holders: {
+      top10Pct: top10Pct !== null ? Number(top10Pct.toFixed(1)) : null,
+      topHoldersPreview,
+    },
+    sparkline,
     activity: { recentBuys: buys, recentSells: sells, liquidityRemovalsCount: removeEvents.length, removedLiquidityUsd: Math.round(removedLiquidityUsd) },
+    endpointsUsed,
     findings,
     attribution: 'Data powered by CoinGecko API',
     checkedAt: new Date().toISOString(),

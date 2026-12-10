@@ -57,11 +57,12 @@ app.get('/api/audit/token/:address', async (req, res) => {
     return res.status(400).json({ error: 'Invalid Solana mint address.' })
   }
 
-  const [td, ti, th, tr] = await Promise.all([
+  const [td, ti, th, tr, ohlcv] = await Promise.all([
     fetchCoinGecko(`/onchain/networks/solana/tokens/${address}?include=top_pools&include_composition=true`, { ttlMs: 25_000 }),
     fetchCoinGecko(`/onchain/networks/solana/tokens/${address}/info`, { ttlMs: 60_000 }),
     fetchCoinGecko(`/onchain/networks/solana/tokens/${address}/top_holders?holders=20`, { ttlMs: 60_000 }),
     fetchCoinGecko(`/onchain/networks/solana/tokens/${address}/trades`, { ttlMs: 20_000 }),
+    fetchCoinGecko(`/onchain/networks/solana/tokens/${address}/ohlcv/hour?aggregate=1&limit=24`, { ttlMs: 60_000 }),
   ])
 
   if (!td.ok && !ti.ok) {
@@ -82,6 +83,22 @@ app.get('/api/audit/token/:address', async (req, res) => {
     if (lr.ok) liqData = lr.data
   }
 
+  // Fallback to pool OHLCV if token OHLCV isn't available
+  let ohlcvData = ohlcv.ok ? ohlcv.data : null
+  if (!ohlcvData && poolAddr) {
+    const poolOhlcv = await fetchCoinGecko(`/onchain/networks/solana/pools/${poolAddr}/ohlcv/hour?aggregate=1&limit=24`, { ttlMs: 60_000 })
+    if (poolOhlcv.ok) ohlcvData = poolOhlcv.data
+  }
+
+  const endpointsUsed = [
+    td.ok ? '/onchain/networks/solana/tokens/{mint}' : null,
+    ti.ok ? '/onchain/networks/solana/tokens/{mint}/info' : null,
+    th.ok ? '/top_holders' : null,
+    tr.ok ? '/trades' : null,
+    ohlcvData ? '/ohlcv/hour' : null,
+    liqData ? '/liquidity_events' : null,
+  ].filter(Boolean)
+
   res.json(
     scoreTokenRisk({
       address,
@@ -90,6 +107,8 @@ app.get('/api/audit/token/:address', async (req, res) => {
       topHolders: th.ok ? th.data : null,
       liquidityEvents: liqData,
       trades: tr.ok ? tr.data : null,
+      ohlcv: ohlcvData,
+      endpointsUsed,
     })
   )
 })

@@ -13,10 +13,12 @@ import {
   Wallet,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { PriceSparkline, TradePressureBar, WhaleHoldersBar } from './components/CoinGeckoTelemetry'
 import { RiskDial } from './components/RiskDial'
+import { SolShieldEmblem } from './components/SolShieldEmblem'
 import { type DelegateApproval, revokeTokenDelegate } from './lib/revokeSolana'
 
-type TabKey = 'phishing' | 'token' | 'wallet' | 'pools'
+type TabKey = 'token' | 'pools' | 'wallet' | 'phishing'
 type Verdict = 'SAFE' | 'CAUTION' | 'DANGER'
 
 interface Finding {
@@ -47,8 +49,21 @@ interface TokenAuditResult {
     priceUsd: number | null
     totalReserveUsd: number | null
     volume24hUsd: number | null
+    priceChange24h: number | null
     gtScore: number | null
   }
+  holders: {
+    top10Pct: number | null
+    topHoldersPreview?: Array<{ address: string; label: string | null; percentage: number }>
+  }
+  sparkline?: Array<{ t: number; price: number }>
+  activity?: {
+    recentBuys: number
+    recentSells: number
+    liquidityRemovalsCount: number
+    removedLiquidityUsd: number
+  }
+  endpointsUsed?: string[]
   findings: Finding[]
 }
 
@@ -99,7 +114,8 @@ function fmtUsd(v: number | null | undefined) {
 }
 
 export default function App() {
-  const [tab, setTab] = useState<TabKey>('phishing')
+  // CoinGecko-first default tab: Token Audit
+  const [tab, setTab] = useState<TabKey>('token')
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -133,6 +149,19 @@ export default function App() {
   useEffect(() => {
     void loadFeed()
   }, [])
+
+  const activeVerdict: Verdict | null =
+    tab === 'token'
+      ? tokenResult?.verdict ?? null
+      : tab === 'phishing'
+        ? urlResult?.verdict ?? null
+        : tab === 'wallet' && walletResult
+          ? walletResult.hygieneScore < 55
+            ? 'DANGER'
+            : walletResult.hygieneScore < 85
+              ? 'CAUTION'
+              : 'SAFE'
+          : null
 
   async function runScan(overrideValue?: string, overrideTab?: Exclude<TabKey, 'pools'>) {
     const targetTab = overrideTab ?? (tab === 'pools' ? 'token' : tab)
@@ -216,10 +245,10 @@ export default function App() {
   }
 
   const tabs: Array<{ id: TabKey; label: string }> = [
-    { id: 'phishing', label: 'Link' },
     { id: 'token', label: 'Token' },
-    { id: 'wallet', label: 'Wallet' },
     { id: 'pools', label: 'Live pools' },
+    { id: 'wallet', label: 'Wallet' },
+    { id: 'phishing', label: 'Link' },
   ]
 
   return (
@@ -232,6 +261,9 @@ export default function App() {
           </div>
           <span className="font-display text-base font-bold tracking-tight text-[#0F172A]">
             SolShield
+          </span>
+          <span className="hidden rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-semibold text-[#047857] sm:inline-block">
+            CoinGecko API
           </span>
         </div>
 
@@ -247,18 +279,19 @@ export default function App() {
       </header>
 
       {/* Focused Single-Column Stage */}
-      <main className="mx-auto w-full max-w-2xl flex-1 px-6 pb-20 pt-8">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-6 pb-20 pt-4">
         <div className="text-center">
+          <SolShieldEmblem verdict={activeVerdict} scanning={loading} />
           <h1 className="font-display text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl">
             Check before you sign.
           </h1>
           <p className="mt-2.5 text-sm text-[#526075] sm:text-base">
-            Spot Solana phishing links, fake tokens, and scam airdrops in one second.
+            Pre-swap long-tail token audits, whale concentration, SPL revoke, and live phishing code scans — powered by CoinGecko API.
           </p>
         </div>
 
         {/* Clean Segmented Control */}
-        <div className="mx-auto mt-8 flex w-fit items-center gap-1 rounded-full border border-[#E2E6EE] bg-white p-1 shadow-xs">
+        <div className="mx-auto mt-7 flex w-fit items-center gap-1 rounded-full border border-[#E2E6EE] bg-white p-1 shadow-xs">
           {tabs.map((item) => {
             const active = tab === item.id
             return (
@@ -286,7 +319,7 @@ export default function App() {
           })}
         </div>
 
-        {/* Search Bar (for Link / Token / Wallet) */}
+        {/* Search Bar */}
         {tab !== 'pools' ? (
           <div className="mt-6">
             <form
@@ -308,11 +341,11 @@ export default function App() {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder={
-                    tab === 'phishing'
-                      ? 'Paste a dApp URL (e.g. jup1ter-airdrop.xyz)'
-                      : tab === 'token'
-                        ? 'Paste a Solana token mint address'
-                        : 'Paste a Solana wallet address'
+                    tab === 'token'
+                      ? 'Paste any Solana token mint address (e.g. BONK, JUP, long-tail)'
+                      : tab === 'wallet'
+                        ? 'Paste a Solana wallet address for hygiene & SPL revoke check'
+                        : 'Paste a dApp URL (e.g. jup1ter-airdrop.xyz or solscan.io)'
                   }
                   className="font-mono-num w-full bg-transparent py-2.5 text-sm text-[#0F172A] placeholder-[#94A3B8] outline-none"
                 />
@@ -322,7 +355,7 @@ export default function App() {
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#1E40AF] disabled:opacity-40 sm:text-sm"
                 >
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  {loading ? 'Checking' : 'Check'}
+                  {loading ? 'Auditing' : 'Audit'}
                 </button>
               </div>
             </form>
@@ -330,36 +363,7 @@ export default function App() {
             {/* Subtle Example Shortcuts */}
             <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-[#64748B]">
               <span>Try:</span>
-              {tab === 'phishing' ? (
-                <>
-                  <TextSample
-                    label="jup1ter-airdrop.xyz"
-                    danger
-                    onClick={() => {
-                      const u = 'https://jup1ter-airdrop.xyz/claim-airdrop'
-                      setInput(u)
-                      void runScan(u, 'phishing')
-                    }}
-                  />
-                  <TextSample
-                    label="phantom-verify.click"
-                    danger
-                    onClick={() => {
-                      const u = 'https://phantom-verify.click/sync-wallet'
-                      setInput(u)
-                      void runScan(u, 'phishing')
-                    }}
-                  />
-                  <TextSample
-                    label="jup.ag"
-                    onClick={() => {
-                      const u = 'https://jup.ag'
-                      setInput(u)
-                      void runScan(u, 'phishing')
-                    }}
-                  />
-                </>
-              ) : tab === 'token' ? (
+              {tab === 'token' ? (
                 <>
                   <TextSample
                     label="BONK"
@@ -378,6 +382,14 @@ export default function App() {
                     }}
                   />
                   <TextSample
+                    label="WIF"
+                    onClick={() => {
+                      const m = 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm'
+                      setInput(m)
+                      void runScan(m, 'token')
+                    }}
+                  />
+                  <TextSample
                     label="USDC"
                     onClick={() => {
                       const m = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
@@ -386,7 +398,7 @@ export default function App() {
                     }}
                   />
                 </>
-              ) : (
+              ) : tab === 'wallet' ? (
                 <TextSample
                   label="Sample active wallet"
                   onClick={() => {
@@ -395,6 +407,34 @@ export default function App() {
                     void runScan(w, 'wallet')
                   }}
                 />
+              ) : (
+                <>
+                  <TextSample
+                    label="jup1ter-airdrop.xyz"
+                    danger
+                    onClick={() => {
+                      const u = 'https://jup1ter-airdrop.xyz/claim-airdrop'
+                      setInput(u)
+                      void runScan(u, 'phishing')
+                    }}
+                  />
+                  <TextSample
+                    label="solscan.io"
+                    onClick={() => {
+                      const u = 'https://solscan.io/'
+                      setInput(u)
+                      void runScan(u, 'phishing')
+                    }}
+                  />
+                  <TextSample
+                    label="anchor-lang.com"
+                    onClick={() => {
+                      const u = 'https://www.anchor-lang.com'
+                      setInput(u)
+                      void runScan(u, 'phishing')
+                    }}
+                  />
+                </>
               )}
             </div>
           </div>
@@ -409,39 +449,6 @@ export default function App() {
 
         {/* Active View Stage */}
         <AnimatePresence mode="wait">
-          {tab === 'phishing' && urlResult ? (
-            <motion.section
-              key={`url-${urlResult.url}`}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.22 }}
-              className="mt-8 overflow-hidden rounded-2xl border border-[#E2E6EE] bg-white shadow-[0_2px_12px_rgba(15,23,42,0.03)]"
-            >
-              <div className="flex flex-col items-center justify-between gap-6 border-b border-[#F1F5F9] p-7 sm:flex-row">
-                <div className="space-y-2.5 text-center sm:text-left">
-                  <p className="font-mono-num text-xs text-[#64748B]">{urlResult.hostname}</p>
-                  <h2 className="font-display text-xl font-bold leading-snug text-[#0F172A]">
-                    {urlResult.recommendation}
-                  </h2>
-                  {urlResult.impersonatedBrand ? (
-                    <a
-                      href={`https://${urlResult.impersonatedBrand.host}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#047857] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#065F46]"
-                    >
-                      Go to official {urlResult.impersonatedBrand.host}
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </a>
-                  ) : null}
-                </div>
-                <RiskDial score={urlResult.riskScore} verdict={urlResult.verdict} />
-              </div>
-              <EvidenceList findings={urlResult.findings} />
-            </motion.section>
-          ) : null}
-
           {tab === 'token' && tokenResult ? (
             <motion.section
               key={`token-${tokenResult.address}`}
@@ -493,7 +500,107 @@ export default function App() {
                 />
               </div>
 
+              {/* CoinGecko Analyst+ Visual Telemetry (OHLCV Sparkline, Top 5 Whales, Buy/Sell Flow) */}
+              {(tokenResult.sparkline?.length ||
+                tokenResult.holders?.topHoldersPreview?.length ||
+                (tokenResult.activity && (tokenResult.activity.recentBuys + tokenResult.activity.recentSells > 0))) ? (
+                <div className="space-y-5 border-b border-[#F1F5F9] px-7 py-5">
+                  {tokenResult.sparkline && tokenResult.sparkline.length >= 2 ? (
+                    <PriceSparkline
+                      points={tokenResult.sparkline}
+                      change24h={tokenResult.token.priceChange24h}
+                    />
+                  ) : null}
+
+                  {tokenResult.holders?.topHoldersPreview && tokenResult.holders.topHoldersPreview.length > 0 ? (
+                    <WhaleHoldersBar
+                      top10Pct={tokenResult.holders.top10Pct}
+                      holders={tokenResult.holders.topHoldersPreview}
+                    />
+                  ) : null}
+
+                  {tokenResult.activity ? (
+                    <TradePressureBar
+                      buys={tokenResult.activity.recentBuys}
+                      sells={tokenResult.activity.recentSells}
+                      lpRemovals={tokenResult.activity.liquidityRemovalsCount}
+                      removedUsd={tokenResult.activity.removedLiquidityUsd}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+
               <EvidenceList findings={tokenResult.findings} />
+
+              {/* CoinGecko Data Provenance Strip */}
+              {tokenResult.endpointsUsed && tokenResult.endpointsUsed.length > 0 ? (
+                <div className="border-t border-[#F1F5F9] bg-[#FAFBFD] px-7 py-3 text-[11px] text-[#64748B]">
+                  <span className="font-semibold text-[#0F172A]">CoinGecko API sources: </span>
+                  <span className="font-mono-num">{tokenResult.endpointsUsed.join(' · ')}</span>
+                </div>
+              ) : null}
+            </motion.section>
+          ) : null}
+
+          {tab === 'pools' ? (
+            <motion.section
+              key="pools-tab"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.22 }}
+              className="mt-8 overflow-hidden rounded-2xl border border-[#E2E6EE] bg-white shadow-[0_2px_12px_rgba(15,23,42,0.03)]"
+            >
+              <div className="flex items-center justify-between border-b border-[#F1F5F9] px-6 py-4">
+                <div>
+                  <h2 className="font-display text-base font-bold text-[#0F172A]">
+                    New Solana pools
+                  </h2>
+                  <p className="text-xs text-[#64748B]">Live CoinGecko onchain feed — select any pool to audit</p>
+                </div>
+                <button
+                  onClick={loadFeed}
+                  aria-label="Refresh pools"
+                  className="rounded-lg border border-[#E2E6EE] p-2 text-[#526075] transition hover:border-[#0F172A] hover:text-[#0F172A]"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${feedLoading ? 'animate-spin' : ''}`} />
+                </button>
+              </div>
+              <div className="divide-y divide-[#F1F5F9]">
+                {liveFeed.length === 0 ? (
+                  <div className="px-6 py-8 text-center text-xs text-[#64748B]">Loading live pools...</div>
+                ) : (
+                  liveFeed.slice(0, 10).map((item, idx) => (
+                    <button
+                      key={`${item.mint}-${item.dex}-${idx}`}
+                      onClick={() => {
+                        setTab('token')
+                        setInput(item.mint)
+                        void runScan(item.mint, 'token')
+                      }}
+                      className="flex w-full items-center justify-between px-6 py-3.5 text-left transition hover:bg-[#F8FAFC]"
+                    >
+                      <div className="min-w-0 pr-3">
+                        <p className="truncate text-sm font-semibold text-[#0F172A]">{item.name}</p>
+                        <p className="font-mono-num text-xs text-[#64748B]">
+                          {item.dex} · Liq {fmtUsd(item.reserveUsd)}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          item.risk === 'HIGH'
+                            ? 'bg-[#FFE4E6] text-[#BE123C]'
+                            : item.risk === 'MEDIUM'
+                              ? 'bg-[#FEF3C7] text-[#B45309]'
+                              : 'bg-[#D1FAE5] text-[#047857]'
+                        }`}
+                      >
+                        {item.risk === 'HIGH' ? 'High risk' : item.risk === 'MEDIUM' ? 'Watch' : 'Liquid'}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
             </motion.section>
           ) : null}
 
@@ -516,14 +623,11 @@ export default function App() {
                 />
               </div>
 
-              {/* Active SPL Token Delegate Approvals & 1-Click Revoke */}
               {delegatesResult ? (
                 <div className="border-b border-[#F1F5F9] px-6 py-4">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-semibold text-[#0F172A]">
-                      SPL Token Approvals ({delegatesResult.activeApprovalsCount} active across {delegatesResult.totalTokenAccounts} accounts)
-                    </p>
-                  </div>
+                  <p className="text-xs font-semibold text-[#0F172A]">
+                    SPL Token Approvals ({delegatesResult.activeApprovalsCount} active across {delegatesResult.totalTokenAccounts} accounts)
+                  </p>
                   {delegatesResult.approvals.length === 0 ? (
                     <div className="mt-2 flex items-center gap-2 text-xs text-[#047857]">
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
@@ -575,6 +679,7 @@ export default function App() {
                   )}
                 </div>
               ) : null}
+
               <div className="divide-y divide-[#F1F5F9]">
                 {walletResult.holdings.slice(0, 10).map((h, i) => (
                   <div
@@ -604,65 +709,36 @@ export default function App() {
             </motion.section>
           ) : null}
 
-          {tab === 'pools' ? (
+          {tab === 'phishing' && urlResult ? (
             <motion.section
-              key="pools-tab"
+              key={`url-${urlResult.url}`}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.22 }}
               className="mt-8 overflow-hidden rounded-2xl border border-[#E2E6EE] bg-white shadow-[0_2px_12px_rgba(15,23,42,0.03)]"
             >
-              <div className="flex items-center justify-between border-b border-[#F1F5F9] px-6 py-4">
-                <div>
-                  <h2 className="font-display text-base font-bold text-[#0F172A]">
-                    New Solana pools
+              <div className="flex flex-col items-center justify-between gap-6 border-b border-[#F1F5F9] p-7 sm:flex-row">
+                <div className="space-y-2.5 text-center sm:text-left">
+                  <p className="font-mono-num text-xs text-[#64748B]">{urlResult.hostname}</p>
+                  <h2 className="font-display text-xl font-bold leading-snug text-[#0F172A]">
+                    {urlResult.recommendation}
                   </h2>
-                  <p className="text-xs text-[#64748B]">Select any pool to run a full security audit</p>
-                </div>
-                <button
-                  onClick={loadFeed}
-                  aria-label="Refresh pools"
-                  className="rounded-lg border border-[#E2E6EE] p-2 text-[#526075] transition hover:border-[#0F172A] hover:text-[#0F172A]"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${feedLoading ? 'animate-spin' : ''}`} />
-                </button>
-              </div>
-              <div className="divide-y divide-[#F1F5F9]">
-                {liveFeed.length === 0 ? (
-                  <div className="px-6 py-8 text-center text-xs text-[#64748B]">Loading live pools...</div>
-                ) : (
-                  liveFeed.slice(0, 10).map((item, idx) => (
-                    <button
-                      key={`${item.mint}-${item.dex}-${idx}`}
-                      onClick={() => {
-                        setTab('token')
-                        setInput(item.mint)
-                        void runScan(item.mint, 'token')
-                      }}
-                      className="flex w-full items-center justify-between px-6 py-3.5 text-left transition hover:bg-[#F8FAFC]"
+                  {urlResult.impersonatedBrand ? (
+                    <a
+                      href={`https://${urlResult.impersonatedBrand.host}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#047857] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#065F46]"
                     >
-                      <div className="min-w-0 pr-3">
-                        <p className="truncate text-sm font-semibold text-[#0F172A]">{item.name}</p>
-                        <p className="font-mono-num text-xs text-[#64748B]">
-                          {item.dex} · Liq {fmtUsd(item.reserveUsd)}
-                        </p>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          item.risk === 'HIGH'
-                            ? 'bg-[#FFE4E6] text-[#BE123C]'
-                            : item.risk === 'MEDIUM'
-                              ? 'bg-[#FEF3C7] text-[#B45309]'
-                              : 'bg-[#D1FAE5] text-[#047857]'
-                        }`}
-                      >
-                        {item.risk === 'HIGH' ? 'High risk' : item.risk === 'MEDIUM' ? 'Watch' : 'Liquid'}
-                      </span>
-                    </button>
-                  ))
-                )}
+                      Go to official {urlResult.impersonatedBrand.host}
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </a>
+                  ) : null}
+                </div>
+                <RiskDial score={urlResult.riskScore} verdict={urlResult.verdict} />
               </div>
+              <EvidenceList findings={urlResult.findings} />
             </motion.section>
           ) : null}
         </AnimatePresence>
