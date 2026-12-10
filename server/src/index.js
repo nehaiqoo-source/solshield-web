@@ -15,7 +15,7 @@ app.get('/health', (_req, res) => {
   const { hasKey, plan } = getApiConfig()
   res.json({
     ok: true,
-    service: 'solshield-server',
+    service: 'canary-server',
     coingeckoConfigured: hasKey,
     mode: hasKey ? `coingecko-${plan}` : 'geckoterminal-public-fallback',
     attribution: 'Data powered by CoinGecko API',
@@ -389,7 +389,7 @@ app.get('/api/actions/check', async (req, res) => {
 
   const mint = String(req.query.mint || 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263').trim()
   let summary = 'Paste any Solana mint to run a live CoinGecko scam & rug-pull check before swapping.'
-  let title = 'SolShield Pre-Swap Safety Blink'
+  let title = 'Canary Pre-Swap Safety Blink'
 
   if (BASE58_RE.test(mint)) {
     const [td, ti] = await Promise.all([
@@ -398,7 +398,7 @@ app.get('/api/actions/check', async (req, res) => {
     ])
     if (td.ok || ti.ok) {
       const report = scoreTokenRisk({ address: mint, tokenData: td.ok ? td.data : null, tokenInfo: ti.ok ? ti.data : null })
-      title = `SolShield: ${report.token.symbol} — ${report.verdict} (${report.riskScore}/100)`
+      title = `Canary: ${report.token.symbol} — ${report.verdict} (${report.riskScore}/100)`
       summary = `${report.recommendation} | Liq: $${Math.round(report.token.totalReserveUsd || 0).toLocaleString()} | Data powered by CoinGecko API.`
     }
   }
@@ -412,7 +412,7 @@ app.get('/api/actions/check', async (req, res) => {
     links: {
       actions: [
         {
-          label: 'Run SolShield Audit',
+          label: 'Run Canary Audit',
           href: `/api/actions/check?mint={mint}`,
           parameters: [{ name: 'mint', label: 'Enter Solana Token Mint Address', required: true }],
         },
@@ -424,5 +424,5 @@ app.get('/api/actions/check', async (req, res) => {
 const PORT = Number(process.env.PORT || 8788)
 app.listen(PORT, '0.0.0.0', () => {
   const { hasKey, plan } = getApiConfig()
-  console.log(`[SolShield Server] http://0.0.0.0:${PORT} (${hasKey ? `coingecko-${plan}` : 'geckoterminal-public-fallback'})`)
+  console.log(`[Canary Server] http://0.0.0.0:${PORT} (${hasKey ? `coingecko-${plan}` : 'geckoterminal-public-fallback'})`)
 })

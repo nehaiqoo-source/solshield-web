@@ -203,7 +203,7 @@ export default function App() {
         setDelegatesResult(delRes.ok ? delData : null)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'SolShield server is unreachable.')
+      setError(err instanceof Error ? err.message : 'Canary server is unreachable.')
     } finally {
       setLoading(false)
     }
@@ -277,7 +277,7 @@ export default function App() {
             <Shield className="h-4 w-4" />
           </motion.div>
           <span className="font-display text-base font-bold tracking-tight text-[#0F172A]">
-            SolShield
+            Canary
           </span>
           <span className="hidden items-center gap-1.5 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-semibold text-[#047857] sm:inline-flex">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#047857]" />

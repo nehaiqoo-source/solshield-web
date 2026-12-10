@@ -55,7 +55,7 @@
   pill.innerHTML = `
     <span id="solshield-dot"></span>
     <div style="line-height:1.25;">
-      <div id="solshield-title" style="font-size:12px;font-weight:800;">SolShield Checking...</div>
+      <div id="solshield-title" style="font-size:12px;font-weight:800;">Canary Checking...</div>
       <div id="solshield-sub" style="font-size:11px;color:#94a3b8;">Verifying domain & CoinGecko signals</div>
     </div>
   `
@@ -69,8 +69,8 @@
 
     if (!resp?.ok || !resp?.data) {
       dot.style.background = '#f59e0b'
-      title.textContent = 'SolShield Offline'
-      sub.textContent = 'Start local SolShield server (:8788)'
+      title.textContent = 'Canary Offline'
+      sub.textContent = 'Start local Canary server (:8788)'
       return
     }
 
@@ -88,7 +88,7 @@
     } else {
       pill.style.borderColor = 'rgba(16, 185, 129, 0.6)'
       dot.style.background = '#10b981'
-      title.textContent = `SolShield Verified (${riskScore}/100)`
+      title.textContent = `Canary Verified (${riskScore}/100)`
       sub.textContent = recommendation
     }
   })

@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "SolShield — Solana Anti-Phishing & Pre-Swap Guard",
+  "name": "Canary — Solana Anti-Phishing & Pre-Swap Guard",
   "version": "1.0.0",
   "description": "Real-time Solana dApp phishing detector and CoinGecko pre-swap rug-pull guard.",
   "permissions": ["activeTab", "tabs", "storage"],
@@ -10,7 +10,7 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "SolShield Security Guard"
+    "default_title": "Canary Security Guard"
   },
   "background": {
     "service_worker": "service-worker.js"

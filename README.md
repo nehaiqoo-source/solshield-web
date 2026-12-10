@@ -1,6 +1,6 @@
-# SolShield — Solana Anti-Phishing, Pre-Swap Guard & Blink 🛡️
+# Canary — Solana Exit-Trap Simulator, Zero-Day Phishing Guard & SPL Revoke
 
-**Animated browser anti-phishing shield, CoinGecko pre-swap token rug detector, shareable Solana Blink, and wallet toxic-airdrop scanner.**
+**Pre-sign Solana security desk: interactive "If I Ape" AMM exit-trap simulator, CoinGecko trending & DEX volume radar, zero-day website code scanner, 1-click SPL token revoke, Solana Blink, and Chrome extension.**
 
 Built for **Long Tail: a CoinGecko API Hackathon on Solana (Consumer Apps Track)**.
 
