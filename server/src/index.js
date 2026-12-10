@@ -278,6 +278,75 @@ app.get('/api/wallet/:address/delegates', async (req, res) => {
 })
 
 /**
+ * Live Solana Market Pulse: Trending Pools + Top 24h Volume Leaders + New Pools + Live DEX Volume Dominance
+ * GET /api/market/solana-pulse
+ */
+function mapPoolSummary(p) {
+  const a = p.attributes || {}
+  const mint = (p.relationships?.base_token?.data?.id || '').replace('solana_', '')
+  const dex = p.relationships?.dex?.data?.id || 'solana'
+  const reserveUsd = Number(a.reserve_in_usd || 0)
+  const volume24hUsd = Number(a.volume_usd?.h24 || 0)
+  const change24h = Number(a.price_change_percentage?.h24 || 0)
+  const buys24h = Number(a.transactions?.h24?.buys || 0)
+  const sells24h = Number(a.transactions?.h24?.sells || 0)
+  const risk = reserveUsd < 5_000 ? 'HIGH' : reserveUsd < 50_000 ? 'MEDIUM' : 'LOW'
+
+  return {
+    poolAddress: a.address || p.id,
+    mint,
+    name: a.name || 'Solana Pool',
+    dex,
+    priceUsd: a.base_token_price_usd ? Number(a.base_token_price_usd) : null,
+    reserveUsd,
+    volume24hUsd,
+    change24h,
+    buys24h,
+    sells24h,
+    risk,
+  }
+}
+
+app.get('/api/market/solana-pulse', async (_req, res) => {
+  const [trendingRes, topVolRes, newRes] = await Promise.all([
+    fetchCoinGecko('/onchain/networks/solana/trending_pools?page=1', { ttlMs: 30_000 }),
+    fetchCoinGecko('/onchain/networks/solana/pools?sort=h24_volume_usd_desc&page=1', { ttlMs: 30_000 }),
+    fetchCoinGecko('/onchain/networks/solana/new_pools?page=1', { ttlMs: 30_000 }),
+  ])
+
+  const trending = (trendingRes.ok ? trendingRes.data?.data || [] : []).slice(0, 12).map(mapPoolSummary)
+  const topVolume = (topVolRes.ok ? topVolRes.data?.data || [] : []).slice(0, 12).map(mapPoolSummary)
+  const newPools = (newRes.ok ? newRes.data?.data || [] : []).slice(0, 12).map(mapPoolSummary)
+
+  // Compute live DEX volume dominance from top-volume pools
+  const dexTotals = {}
+  let totalTopVolumeUsd = 0
+  for (const pool of topVolume) {
+    const key = pool.dex
+    dexTotals[key] = (dexTotals[key] || 0) + pool.volume24hUsd
+    totalTopVolumeUsd += pool.volume24hUsd
+  }
+  const dexDominance = Object.entries(dexTotals)
+    .map(([dex, volumeUsd]) => ({
+      dex,
+      volumeUsd,
+      sharePct: totalTopVolumeUsd > 0 ? Number(((volumeUsd / totalTopVolumeUsd) * 100).toFixed(1)) : 0,
+    }))
+    .sort((a, b) => b.volumeUsd - a.volumeUsd)
+    .slice(0, 5)
+
+  res.json({
+    trending,
+    topVolume,
+    newPools,
+    totalTopVolumeUsd,
+    dexDominance,
+    attribution: 'Data powered by CoinGecko API',
+    checkedAt: new Date().toISOString(),
+  })
+})
+
+/**
  * Live Threat Feed (Newly launched Solana DEX pools)
  */
 app.get('/api/feed/live', async (_req, res) => {

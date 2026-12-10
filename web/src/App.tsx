@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Copy,
   Loader2,
-  RefreshCw,
   Search,
   Shield,
   ShieldAlert,
@@ -16,6 +15,7 @@ import { useEffect, useState } from 'react'
 import { PriceSparkline, TradePressureBar, WhaleHoldersBar } from './components/CoinGeckoTelemetry'
 import { ExitTrapSimulator } from './components/ExitTrapSimulator'
 import { RiskDial } from './components/RiskDial'
+import { type SolanaPulseData, SolanaPulsePanel } from './components/SolanaPulsePanel'
 import { SolShieldEmblem } from './components/SolShieldEmblem'
 import { type DelegateApproval, revokeTokenDelegate } from './lib/revokeSolana'
 
@@ -130,27 +130,31 @@ export default function App() {
   const [revokingAccount, setRevokingAccount] = useState<string | null>(null)
   const [revokedSigs, setRevokedSigs] = useState<Record<string, string>>({})
   const [connectedWallet, setConnectedWallet] = useState<string | null>(null)
-  const [liveFeed, setLiveFeed] = useState<LiveFeedItem[]>([])
-  const [feedLoading, setFeedLoading] = useState(false)
+  const [pulseData, setPulseData] = useState<SolanaPulseData | null>(null)
+  const [pulseLoading, setPulseLoading] = useState(false)
 
-  async function loadFeed() {
-    setFeedLoading(true)
+  async function loadPulse() {
+    setPulseLoading(true)
     try {
-      const r = await fetch('/api/feed/live')
+      const r = await fetch('/api/market/solana-pulse')
       if (r.ok) {
-        const data = await r.json()
-        if (Array.isArray(data?.items)) setLiveFeed(data.items)
+        const data = (await r.json()) as SolanaPulseData
+        setPulseData(data)
       }
     } catch {
       // ignore
     } finally {
-      setFeedLoading(false)
+      setPulseLoading(false)
     }
   }
 
   useEffect(() => {
-    void loadFeed()
+    void loadPulse()
   }, [])
+
+  const tickerPools = pulseData?.trending?.length
+    ? pulseData.trending
+    : pulseData?.topVolume || []
 
   const activeVerdict: Verdict | null =
     tab === 'token'
@@ -248,7 +252,7 @@ export default function App() {
 
   const tabs: Array<{ id: TabKey; label: string }> = [
     { id: 'token', label: 'Token' },
-    { id: 'pools', label: 'Live pools' },
+    { id: 'pools', label: 'Trending & Vol' },
     { id: 'wallet', label: 'Wallet' },
     { id: 'phishing', label: 'Link' },
   ]
@@ -294,13 +298,13 @@ export default function App() {
         </motion.button>
       </motion.header>
 
-      {/* Clean Single-Line Live CoinGecko Pool Ticker */}
-      {liveFeed.length > 0 ? (
+      {/* Clean Single-Line Live CoinGecko Trending Solana Ticker */}
+      {tickerPools.length > 0 ? (
         <div className="relative z-10 overflow-hidden border-y border-[#E6EAF2] bg-white/75 py-2 backdrop-blur-sm">
           <div className="animate-ticker-marquee flex w-max items-center gap-3 px-4">
-            {[...liveFeed.slice(0, 8), ...liveFeed.slice(0, 8)].map((item, idx) => (
+            {[...tickerPools.slice(0, 8), ...tickerPools.slice(0, 8)].map((item, idx) => (
               <button
-                key={`ticker-${item.mint}-${idx}`}
+                key={`ticker-${item.poolAddress}-${idx}`}
                 onClick={() => {
                   setTab('token')
                   setInput(item.mint)
@@ -318,7 +322,7 @@ export default function App() {
                   }`}
                 />
                 <span className="font-semibold text-[#0F172A]">{item.name}</span>
-                <span className="font-mono-num text-[#64748B]">{fmtUsd(item.reserveUsd)}</span>
+                <span className="font-mono-num text-[#64748B]">Vol {fmtUsd(item.volume24hUsd)}</span>
               </button>
             ))}
           </div>
@@ -603,65 +607,16 @@ export default function App() {
           ) : null}
 
           {tab === 'pools' ? (
-            <motion.section
-              key="pools-tab"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.22 }}
-              className="mt-8 overflow-hidden rounded-2xl border border-[#E2E6EE] bg-white shadow-[0_2px_12px_rgba(15,23,42,0.03)]"
-            >
-              <div className="flex items-center justify-between border-b border-[#F1F5F9] px-6 py-4">
-                <div>
-                  <h2 className="font-display text-base font-bold text-[#0F172A]">
-                    New Solana pools
-                  </h2>
-                  <p className="text-xs text-[#64748B]">Live CoinGecko onchain feed — select any pool to audit</p>
-                </div>
-                <button
-                  onClick={loadFeed}
-                  aria-label="Refresh pools"
-                  className="rounded-lg border border-[#E2E6EE] p-2 text-[#526075] transition hover:border-[#0F172A] hover:text-[#0F172A]"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${feedLoading ? 'animate-spin' : ''}`} />
-                </button>
-              </div>
-              <div className="divide-y divide-[#F1F5F9]">
-                {liveFeed.length === 0 ? (
-                  <div className="px-6 py-8 text-center text-xs text-[#64748B]">Loading live pools...</div>
-                ) : (
-                  liveFeed.slice(0, 10).map((item, idx) => (
-                    <button
-                      key={`${item.mint}-${item.dex}-${idx}`}
-                      onClick={() => {
-                        setTab('token')
-                        setInput(item.mint)
-                        void runScan(item.mint, 'token')
-                      }}
-                      className="flex w-full items-center justify-between px-6 py-3.5 text-left transition hover:bg-[#F8FAFC]"
-                    >
-                      <div className="min-w-0 pr-3">
-                        <p className="truncate text-sm font-semibold text-[#0F172A]">{item.name}</p>
-                        <p className="font-mono-num text-xs text-[#64748B]">
-                          {item.dex} · Liq {fmtUsd(item.reserveUsd)}
-                        </p>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          item.risk === 'HIGH'
-                            ? 'bg-[#FFE4E6] text-[#BE123C]'
-                            : item.risk === 'MEDIUM'
-                              ? 'bg-[#FEF3C7] text-[#B45309]'
-                              : 'bg-[#D1FAE5] text-[#047857]'
-                        }`}
-                      >
-                        {item.risk === 'HIGH' ? 'High risk' : item.risk === 'MEDIUM' ? 'Watch' : 'Liquid'}
-                      </span>
-                    </button>
-                  ))
-                )}
-              </div>
-            </motion.section>
+            <SolanaPulsePanel
+              pulse={pulseData}
+              loading={pulseLoading}
+              onRefresh={loadPulse}
+              onSelectMint={(mint) => {
+                setTab('token')
+                setInput(mint)
+                void runScan(mint, 'token')
+              }}
+            />
           ) : null}
 
           {tab === 'wallet' && walletResult ? (
